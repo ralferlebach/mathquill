@@ -139,4 +139,75 @@ suite('text entry without a keypress', function () {
       assert.equal(mq.latex(), 'ab');
     });
   });
+
+  function keyEvent(type, key, keyCode, modifiers) {
+    const event = new KeyboardEvent(
+      type,
+      Object.assign({ bubbles: true, key: key }, modifiers || {})
+    );
+    // keyCode is not part of the standard KeyboardEventInit everywhere; set it directly.
+    Object.defineProperty(event, 'keyCode', { value: keyCode });
+    Object.defineProperty(event, 'which', { value: keyCode });
+    return event;
+  }
+
+  function softKey(character, keyCode, modifiers) {
+    // keydown "Unidentified", the browser's own text insertion, keyup.
+    const el = textarea();
+    el.dispatchEvent(keyEvent('keydown', 'Unidentified', keyCode, modifiers));
+    el.value = el.value + character;
+    el.dispatchEvent(
+      new InputEvent('input', {
+        bubbles: true,
+        inputType: 'insertText',
+        data: character
+      })
+    );
+    el.dispatchEvent(keyEvent('keyup', 'Unidentified', keyCode, modifiers));
+  }
+
+  test('a 229 "Unidentified" keydown before the text does not drop it', function (done) {
+    // Android soft keyboards announce every character with keydown key="Unidentified",
+    // keyCode 229. The ChromeOS guard used to swallow the character after it.
+    mq.focus();
+    softKey('x', 229);
+
+    tick(done, function () {
+      assert.equal(mq.latex(), 'x');
+      assert.equal(textarea().value, '', 'nothing may be left in the textarea');
+    });
+  });
+
+  test('several 229 characters arrive once each, in order', function (done) {
+    mq.focus();
+    softKey('y', 229);
+    setTimeout(function () {
+      softKey('=', 229);
+      setTimeout(function () {
+        softKey('2', 229);
+        tick(done, function () {
+          assert.equal(mq.latex(), 'y=2');
+        });
+      }, 10);
+    }, 10);
+  });
+
+  test('Ctrl-Shift-U Unicode entry is still ignored', function (done) {
+    mq.focus();
+    softKey('u', 85, { ctrlKey: true, shiftKey: true });
+
+    tick(done, function () {
+      assert.equal(mq.latex(), '', 'the spurious "u" of the Unicode entry');
+    });
+  });
+
+  test('a bare "Unidentified" keydown without 229 is still ignored', function (done) {
+    // The ChromeOS variant without modifiers.
+    mq.focus();
+    softKey('u', 0);
+
+    tick(done, function () {
+      assert.equal(mq.latex(), '');
+    });
+  });
 });
