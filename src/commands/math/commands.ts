@@ -1284,6 +1284,93 @@ LatexCmds.cbrt = class extends NthRoot {
   }
 };
 
+// Mathematical characters typed directly - a keyboard layout (AltGr+Komma gives
+// the middle dot on Linux), a long press, the character viewer or an IME
+// commit. Each becomes the command the corresponding key already writes, so it
+// is the same structure in the editor. Characters without a clear mathematical
+// meaning are not mapped here.
+LatexCmds['∛'] = LatexCmds.cbrt;
+LatexCmds['∜'] = class extends NthRoot {
+  createLeftOf(cursor: Cursor) {
+    super.createLeftOf(cursor);
+    new Digit('4').createLeftOf(cursor);
+    cursor.controller.moveRight();
+  }
+};
+LatexCmds['·'] = LatexCmds['⋅'] = LatexCmds.cdot;
+LatexCmds['⁄'] = (CharCmds as CharCmdsAny)['/'];
+// The full build only: the basic build has no logic and set symbols.
+if (LatexCmds.iff) LatexCmds['⇔'] = LatexCmds.iff;
+// U+228A/U+228B are the proper subset and superset ("with not equal to"),
+// which the full build maps to \not\subseteq: a different relation.
+if (LatexCmds.subset) LatexCmds['⊊'] = LatexCmds.subset;
+if (LatexCmds.supset) LatexCmds['⊋'] = LatexCmds.supset;
+(function () {
+  // Superscript signs, parentheses and letters: consecutive characters join
+  // one exponent, like the superscript digits (x, superscript minus, one ->
+  // x^{-1}). Likewise the subscripts: x, subscript one, two -> x_{12}.
+  var sup: Record<string, string> = {
+    '⁺': '+',
+    '⁻': '-',
+    '⁼': '=',
+    '⁽': '(',
+    '⁾': ')',
+    ⁿ: 'n',
+    ⁱ: 'i'
+  };
+  var sub: Record<string, string> = {
+    '₊': '+',
+    '₋': '-',
+    '₌': '=',
+    '₍': '(',
+    '₎': ')',
+    ₐ: 'a',
+    ₑ: 'e',
+    ₒ: 'o',
+    ₓ: 'x',
+    ₕ: 'h',
+    ₖ: 'k',
+    ₗ: 'l',
+    ₘ: 'm',
+    ₙ: 'n',
+    ₚ: 'p',
+    ₛ: 's',
+    ₜ: 't',
+    ᵢ: 'i',
+    ⱼ: 'j'
+  };
+  for (var d = 0; d <= 9; d++) sub[String.fromCharCode(0x2080 + d)] = '' + d;
+  Object.keys(sup).forEach(function (ch) {
+    LatexCmds[ch] = () => new LatexFragment('^' + sup[ch]);
+  });
+  Object.keys(sub).forEach(function (ch) {
+    LatexCmds[ch] = () => new LatexFragment('_' + sub[ch]);
+  });
+  // The vulgar fractions besides one quarter, one half and three quarters.
+  var fractions: Record<string, number[]> = {
+    '⅐': [1, 7],
+    '⅑': [1, 9],
+    '⅒': [1, 10],
+    '⅓': [1, 3],
+    '⅔': [2, 3],
+    '⅕': [1, 5],
+    '⅖': [2, 5],
+    '⅗': [3, 5],
+    '⅘': [4, 5],
+    '⅙': [1, 6],
+    '⅚': [5, 6],
+    '⅛': [1, 8],
+    '⅜': [3, 8],
+    '⅝': [5, 8],
+    '⅞': [7, 8]
+  };
+  Object.keys(fractions).forEach(function (ch) {
+    var f = fractions[ch];
+    LatexCmds[ch] = () =>
+      new LatexFragment('\\frac{' + f[0] + '}{' + f[1] + '}');
+  });
+})();
+
 class DiacriticAbove extends MathCommand {
   constructor(ctrlSeq: string, html: ChildNode, textTemplate?: string[]) {
     var domView = new DOMView(1, (blocks) =>

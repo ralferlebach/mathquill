@@ -632,6 +632,16 @@ class MathBlock extends MathElement {
   }
   chToCmd(ch: string, options: CursorOptions) {
     var cons;
+    // A fullwidth form an East Asian IME commits (U+FF01-U+FF5E, U+3000) is the
+    // ASCII character it stands for: a digit stays a digit, a letter a letter.
+    if (ch.length === 1) {
+      var code = ch.charCodeAt(0);
+      if (code >= 0xff01 && code <= 0xff5e) {
+        ch = String.fromCharCode(code - 0xfee0);
+      } else if (code === 0x3000) {
+        ch = ' ';
+      }
+    }
     // exclude f because it gets a dedicated command with more spacing
     if (ch.match(/^[a-eg-zA-Z]$/)) return new Letter(ch);
     else if (/^\d$/.test(ch)) return new Digit(ch);
